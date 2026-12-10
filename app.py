@@ -4,6 +4,8 @@ import plotly.graph_objects as go
 
 from plotly.subplots import make_subplots
 from src.extract_txt import extract_metadata
+from src.convert_voltage import convert_force_voltage
+from src.select_points import extract_p3_p4
 
 st.set_page_config(page_title="FC Data Viewer", layout="wide")
 st.title("Force Calcium Data Viewer")
@@ -21,6 +23,8 @@ raw_text = uploaded_file.getvalue().decode("utf-8", errors="replace")
 st.success(f"Loaded **{uploaded_file.name}** ({len(raw_text.splitlines())} lines)")
 df, scale, offset = extract_metadata(uploaded_file)
 df["Time_s"] = df["Time_ms"] / 1000
+
+df["Force"] = convert_force_voltage(df["Force"], scale, offset)
 
 fig = make_subplots(
     rows=2,
@@ -50,6 +54,26 @@ fig.add_trace(
     row=2, col=1
 )
 
+# --- p1-p4 force levels for each averaging window ---
+WINDOW_STYLES = {50: ("dash", "#d95f02"), 500: ("dot", "#7570b3")}
+for window, (dash, color) in WINDOW_STYLES.items():
+    points = extract_p3_p4(df["Time_ms"], df["Force"], df["Lout"], window=window)
+    for name in ("p1", "p2", "p3", "p4"):
+        pt = points[name]
+        fig.add_trace(
+            go.Scatter(
+                x=[pt["start_time_ms"] / 1000, pt["end_time_ms"] / 1000],
+                y=[pt["value"], pt["value"]],
+                mode="lines+text",
+                line=dict(color=color, dash=dash, width=3),
+                text=[f"{name} (w={window}): {pt['value']:.4g}", ""],
+                textposition="top right",
+                name=f"{name} (w={window})",
+                hovertemplate=f"{name} (w={window}): %{{y:.4g}}<extra></extra>",
+            ),
+            row=1, col=1,
+        )
+
 fig.update_layout(
     height=700,
     hovermode="x unified",
@@ -66,7 +90,7 @@ fig.update_xaxes(
 fig.update_yaxes(title_text="Force", row=1, col=1)
 fig.update_yaxes(title_text="Length", row=2, col=1)
 fig.update_xaxes(title_text="Time (s)", row=2, col=1)
-fig.update_xaxes(range=[0, 10])  # initial view: 0-10 s (axes are shared; zoom/pan still works)
+fig.update_xaxes(range=[0, 15])  # initial view: 0-10 s (axes are shared; zoom/pan still works)
 
 
 st.plotly_chart(fig, use_container_width=True)
