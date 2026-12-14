@@ -66,10 +66,10 @@ for window, (dash, color) in WINDOW_STYLES.items():
                 y=[pt["value"], pt["value"]],
                 mode="lines+text",
                 line=dict(color=color, dash=dash, width=3),
-                text=[f"{name} (w={window}): {pt['value']:.4g}", ""],
+                text=[f"{name} (w={window}): {pt['value']:.5g}", ""],
                 textposition="top right",
                 name=f"{name} (w={window})",
-                hovertemplate=f"{name} (w={window}): %{{y:.4g}}<extra></extra>",
+                hovertemplate=f"{name} (w={window}): %{{y:.5g}}<extra></extra>",
             ),
             row=1, col=1,
         )
