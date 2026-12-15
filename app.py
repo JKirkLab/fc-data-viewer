@@ -74,10 +74,46 @@ for window, (dash, color) in WINDOW_STYLES.items():
             row=1, col=1,
         )
 
+
+zoom_presets = {
+    "1-2 Scope Zoom": (0, 1.1),
+    "3-4 Scope Zoom": (9, 10.1),
+    "1-2 Zoom": (0, 0.2),
+    "3-4 Zoom": (9.98, 10.1)
+}
+
+buttons = []
+
+for label, (start, end) in zoom_presets.items():
+    force = df.loc[df["Time_s"].between(start, end), "Force"]
+
+    buttons.append(
+        dict(
+            label=label,
+            method="relayout",
+            args=[{
+                "xaxis.range": [start, end],
+                "yaxis.range": [force.min(), force.max()]
+            }]
+        )
+    )
+
 fig.update_layout(
     height=700,
     hovermode="x unified",
-    dragmode="zoom"
+    dragmode="zoom",
+    margin=dict(t=100),
+    updatemenus=[
+        dict(
+            type="buttons",
+            direction="right",
+            buttons=buttons,
+            x=0,
+            y=1.15,
+            xanchor="left",
+            yanchor="top"
+        )
+    ]
 )
 
 fig.update_xaxes(
@@ -90,7 +126,7 @@ fig.update_xaxes(
 fig.update_yaxes(title_text="Force", row=1, col=1)
 fig.update_yaxes(title_text="Length", row=2, col=1)
 fig.update_xaxes(title_text="Time (s)", row=2, col=1)
-fig.update_xaxes(range=[0, 15])  # initial view: 0-10 s (axes are shared; zoom/pan still works)
+fig.update_xaxes(range=[0,12])  # initial view: 0-10 s (axes are shared; zoom/pan still works)
 
 
 st.plotly_chart(fig, use_container_width=True)
