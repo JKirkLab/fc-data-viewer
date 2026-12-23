@@ -1,4 +1,6 @@
+import numpy as np
 import streamlit as st
+from scipy.signal import welch, detrend
 import plotly.express as px
 import plotly.graph_objects as go
 
@@ -130,3 +132,40 @@ fig.update_xaxes(range=[0,12])  # initial view: 0-10 s (axes are shared; zoom/pa
 
 
 st.plotly_chart(fig, use_container_width=True)
+
+# --- Power spectral density of the force trace ---
+st.header("Spectrum")
+signal_choice = st.radio("Signal", ["Force", "Length"], horizontal=True)
+signal = df[signal_choice].to_numpy(dtype=float)
+time_s = df["Time_s"].to_numpy(dtype=float)
+
+if len(signal) < 8:
+    st.warning("Not enough samples to compute a spectrum.")
+else:
+    fs = 1 / np.mean(np.diff(time_s))  # assumes uniform sampling
+    start_1, end_1 = 0.5, 2.0
+    start_2, end_2 = 8.5, 10.0
+
+    segments = {
+        f"{start_1}-{end_1} s": (time_s >= start_1) & (time_s <= end_1),
+        f"{start_2}-{end_2} s": (time_s >= start_2) & (time_s <= end_2),
+    }
+    colors = ["#1b9e77", "#d95f02"]
+
+    spec_fig = go.Figure()
+    for (label, mask), color in zip(segments.items(), colors):
+        seg = signal[mask]
+        if len(seg) < 8:
+            continue
+        freq, psd = welch(detrend(seg), fs=fs, nperseg=min(2048, len(seg)))
+        spec_fig.add_trace(
+            go.Scatter(x=freq, y=psd, mode="lines", name=f"{label} ({len(seg)} pts)",
+                       line=dict(color=color))
+        )
+
+    spec_fig.update_layout(height=400, hovermode="x unified")
+    spec_fig.update_xaxes(title_text="Frequency (Hz)")
+    spec_fig.update_yaxes(title_text=f"Power spectral density ({signal_choice}²/Hz)", type="linear", tickformat = ".1e")
+    spec_fig.update_xaxes(range=[0, 600])
+    st.caption(f"Sampling rate ≈ {fs:.5g} Hz (Welch, Hann window, linear detrend)")
+    st.plotly_chart(spec_fig, use_container_width=True)
